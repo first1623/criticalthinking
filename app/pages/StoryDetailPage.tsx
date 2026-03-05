@@ -1,21 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router';
 import { stories } from '../data/stories';
-import { ChevronRight, Home, CheckCircle2 } from 'lucide-react';
+import { ChevronRight, Home, CheckCircle2, Sparkles } from 'lucide-react';
 import UserProfileDialog, { UserProfile } from '../components/UserProfileDialog';
 import ThinkingGuidance from '../components/ThinkingGuidance';
-import MetacognitiveAssessment, { MetacognitiveData } from '../components/MetacognitiveAssessment';
 import VoiceInput from '../components/VoiceInput';
+import AvatarSelfAssessment, { type SelfAssessmentResult } from '../components/AvatarSelfAssessment';
 
 interface ThinkingProcess {
   startTime: string;
-  responseTime: number; // seconds
+  responseTime: number;
   revisions: Array<{
     timestamp: string;
     action: 'add' | 'delete';
     length: number;
   }>;
-  confidenceLevel: number; // 0-1
+  confidenceLevel: number;
   guidanceChecked: string[];
   pauseCount: number;
   inputEventsCount: number;
@@ -28,7 +28,7 @@ interface Answer {
   answer: string;
   timestamp: string;
   thinkingProcess?: ThinkingProcess;
-  metacognitiveAssessment?: MetacognitiveData;
+  selfAssessment?: SelfAssessmentResult;
 }
 
 interface SessionData {
@@ -40,7 +40,11 @@ interface SessionData {
   endTime?: string;
   answers: Answer[];
   userProfile?: UserProfile;
+  finalSelfAssessment?: SelfAssessmentResult;
 }
+
+// 阶段类型
+type AssessmentPhase = 'main' | 'selfAssessment' | 'finalAssessment' | 'completed';
 
 export default function StoryDetailPage() {
   const { storyId } = useParams<{ storyId: string }>();
@@ -50,6 +54,11 @@ export default function StoryDetailPage() {
   const [currentAnswer, setCurrentAnswer] = useState('');
   const [sessionData, setSessionData] = useState<SessionData | null>(null);
   const [isCompleted, setIsCompleted] = useState(false);
+
+  // 评估阶段
+  const [currentPhase, setCurrentPhase] = useState<AssessmentPhase>('main');
+  const [showSelfAssessment, setShowSelfAssessment] = useState(false);
+  const [showFinalAssessment, setShowFinalAssessment] = useState(false);
 
   // User profile dialog
   const [showProfileDialog, setShowProfileDialog] = useState(false);
@@ -65,8 +74,7 @@ export default function StoryDetailPage() {
   const [guidanceChecked, setGuidanceChecked] = useState<string[]>([]);
   const [showIdlePrompt, setShowIdlePrompt] = useState(false);
 
-  // Metacognitive assessment
-  const [showMetacognitive, setShowMetacognitive] = useState(false);
+  // Pending answer for self assessment
   const [pendingAnswerData, setPendingAnswerData] = useState<Answer | null>(null);
 
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,11 +94,17 @@ export default function StoryDetailPage() {
       const roundsCompleted = parsed.answers.length;
 
       if (roundsCompleted >= totalRounds) {
-        setIsCompleted(true);
+        // 检查是否有最终自评
+        if (parsed.finalSelfAssessment) {
+          setIsCompleted(true);
+          setCurrentPhase('completed');
+        } else {
+          setCurrentPhase('finalAssessment');
+          setShowFinalAssessment(true);
+        }
         setCurrentRound(totalRounds - 1);
       } else {
         setCurrentRound(roundsCompleted);
-        // Show profile dialog only if profile not collected and starting new session
         if (!parsed.userProfile) {
           setShowProfileDialog(true);
         }
@@ -111,7 +125,7 @@ export default function StoryDetailPage() {
 
   // Initialize thinking tracking when round changes
   useEffect(() => {
-    if (currentRound >= 0 && !isCompleted) {
+    if (currentRound >= 0 && currentPhase === 'main') {
       setThinkingStartTime(new Date());
       setPreviousAnswerLength(0);
       setRevisions([]);
@@ -122,7 +136,7 @@ export default function StoryDetailPage() {
       setGuidanceChecked([]);
       setShowIdlePrompt(false);
     }
-  }, [currentRound, isCompleted]);
+  }, [currentRound, currentPhase]);
 
   // Idle detection
   useEffect(() => {
@@ -130,10 +144,10 @@ export default function StoryDetailPage() {
       clearTimeout(idleTimerRef.current);
     }
 
-    if (currentAnswer.length > 0 && !isCompleted) {
+    if (currentAnswer.length > 0 && currentPhase === 'main') {
       idleTimerRef.current = setTimeout(() => {
         setShowIdlePrompt(true);
-      }, 10000); // 10 seconds
+      }, 10000);
     }
 
     return () => {
@@ -141,7 +155,7 @@ export default function StoryDetailPage() {
         clearTimeout(idleTimerRef.current);
       }
     };
-  }, [currentAnswer.length, isCompleted]);
+  }, [currentAnswer.length, currentPhase]);
 
   const handleUserProfileComplete = (profile: UserProfile) => {
     if (!sessionData) return;
@@ -162,7 +176,6 @@ export default function StoryDetailPage() {
     setCurrentAnswer(newValue);
     setInputEventsCount((prev) => prev + 1);
 
-    // Track revisions (deletions)
     if (newLength < previousAnswerLength) {
       const deletion = {
         timestamp: now.toISOString(),
@@ -172,7 +185,6 @@ export default function StoryDetailPage() {
       setRevisions((prev) => [...prev, deletion]);
     }
 
-    // Detect pauses (more than 2 seconds between inputs)
     if (lastInputTime) {
       const timeSinceLastInput = now.getTime() - lastInputTime.getTime();
       if (timeSinceLastInput > 2000) {
@@ -188,15 +200,14 @@ export default function StoryDetailPage() {
   const handleVoiceInputEvent = () => {
     const now = new Date();
     setInputEventsCount((prev) => prev + 1);
-    
-    // Voice input counts as activity, reset idle timer
+
     if (lastInputTime) {
       const timeSinceLastInput = now.getTime() - lastInputTime.getTime();
       if (timeSinceLastInput > 2000) {
         setPauseCount((prev) => prev + 1);
       }
     }
-    
+
     setLastInputTime(now);
     setShowIdlePrompt(false);
   };
@@ -209,6 +220,7 @@ export default function StoryDetailPage() {
     setGuidanceChecked(checked);
   };
 
+  // 提交主线回答，进入自评环节
   const handleSubmit = () => {
     if (!currentAnswer.trim() || !sessionData || !thinkingStartTime) return;
 
@@ -237,18 +249,20 @@ export default function StoryDetailPage() {
       thinkingProcess,
     };
 
-    // Store pending answer and show metacognitive assessment
+    // 保存待处理的答案，进入自评环节
     setPendingAnswerData(newAnswer);
-    setShowMetacognitive(true);
+    setCurrentPhase('selfAssessment');
+    setShowSelfAssessment(true);
   };
 
-  const handleMetacognitiveComplete = (metacognitiveData: MetacognitiveData) => {
+  // 自评完成处理
+  const handleSelfAssessmentComplete = (selfAssessmentResult: SelfAssessmentResult) => {
     if (!pendingAnswerData || !sessionData) return;
 
-    // Add metacognitive data to answer
+    // 将自评结果添加到答案中
     const completeAnswer: Answer = {
       ...pendingAnswerData,
-      metacognitiveAssessment: metacognitiveData,
+      selfAssessment: selfAssessmentResult,
     };
 
     const updatedSession = {
@@ -259,33 +273,95 @@ export default function StoryDetailPage() {
     setSessionData(updatedSession);
     localStorage.setItem(`session_${storyId}`, JSON.stringify(updatedSession));
 
-    // Close metacognitive dialog
-    setShowMetacognitive(false);
+    // 关闭自评界面
+    setShowSelfAssessment(false);
     setPendingAnswerData(null);
 
-    // Move to next round or complete
+    // 判断下一步
     if (currentRound < totalRounds - 1) {
+      // 进入下一轮主线
+      setCurrentPhase('main');
       setCurrentRound(currentRound + 1);
       setCurrentAnswer('');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      // Complete the assessment
-      const finalSession = {
-        ...updatedSession,
-        endTime: new Date().toISOString(),
-      };
-      setSessionData(finalSession);
-      localStorage.setItem(`session_${storyId}`, JSON.stringify(finalSession));
-
-      // Save to completed sessions
-      const completedSessions = JSON.parse(
-        localStorage.getItem('completedSessions') || '[]'
-      );
-      completedSessions.push(finalSession);
-      localStorage.setItem('completedSessions', JSON.stringify(completedSessions));
-
-      setIsCompleted(true);
+      // 所有主线完成，进入最终整体自评
+      setCurrentPhase('finalAssessment');
+      setShowFinalAssessment(true);
     }
+  };
+
+  // 跳过自评
+  const handleSkipSelfAssessment = () => {
+    if (!pendingAnswerData || !sessionData) return;
+
+    const updatedSession = {
+      ...sessionData,
+      answers: [...sessionData.answers, pendingAnswerData],
+    };
+
+    setSessionData(updatedSession);
+    localStorage.setItem(`session_${storyId}`, JSON.stringify(updatedSession));
+
+    setShowSelfAssessment(false);
+    setPendingAnswerData(null);
+
+    if (currentRound < totalRounds - 1) {
+      setCurrentPhase('main');
+      setCurrentRound(currentRound + 1);
+      setCurrentAnswer('');
+    } else {
+      setCurrentPhase('finalAssessment');
+      setShowFinalAssessment(true);
+    }
+  };
+
+  // 最终整体自评完成
+  const handleFinalAssessmentComplete = (finalAssessmentResult: SelfAssessmentResult) => {
+    if (!sessionData) return;
+
+    const finalSession = {
+      ...sessionData,
+      finalSelfAssessment: finalAssessmentResult,
+      endTime: new Date().toISOString(),
+    };
+
+    setSessionData(finalSession);
+    localStorage.setItem(`session_${storyId}`, JSON.stringify(finalSession));
+
+    // 保存到已完成会话列表
+    const completedSessions = JSON.parse(
+      localStorage.getItem('completedSessions') || '[]'
+    );
+    completedSessions.push(finalSession);
+    localStorage.setItem('completedSessions', JSON.stringify(completedSessions));
+
+    setShowFinalAssessment(false);
+    setIsCompleted(true);
+    setCurrentPhase('completed');
+  };
+
+  // 跳过最终自评
+  const handleSkipFinalAssessment = () => {
+    if (!sessionData) return;
+
+    const finalSession = {
+      ...sessionData,
+      endTime: new Date().toISOString(),
+    };
+
+    setSessionData(finalSession);
+    localStorage.setItem(`session_${storyId}`, JSON.stringify(finalSession));
+
+    const completedSessions = JSON.parse(
+      localStorage.getItem('completedSessions') || '[]'
+    );
+    completedSessions.push(finalSession);
+    localStorage.setItem('completedSessions', JSON.stringify(completedSessions));
+
+    setShowFinalAssessment(false);
+    setIsCompleted(true);
+    setCurrentPhase('completed');
   };
 
   if (!story) {
@@ -304,57 +380,145 @@ export default function StoryDetailPage() {
     );
   }
 
-  const renderContent = () => {
-    if (isCompleted) {
-      return (
-        <div className="bg-white rounded-xl shadow-lg p-8 text-center">
-          <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-          <h2 className="text-3xl font-bold text-gray-900 mb-4">评估完成！</h2>
-          <p className="text-gray-600 mb-6">
-            感谢您完成本次审辩性思维评估。您的回答已保存，可用于后续分析。
-          </p>
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-            <p className="text-sm text-gray-700">
-              <strong>会话ID：</strong>{sessionData?.sessionId}
-            </p>
-            <p className="text-sm text-gray-700 mt-1">
-              <strong>完成时间：</strong>
-              {sessionData?.endTime
-                ? new Date(sessionData.endTime).toLocaleString('zh-CN')
-                : ''}
-            </p>
-            <p className="text-sm text-gray-700 mt-1">
-              <strong>总回答数：</strong>{sessionData?.answers.length || 0}
-            </p>
-          </div>
-          <div className="flex gap-4 justify-center">
-            <button
-              onClick={() => {
-                const dataStr = JSON.stringify(sessionData, null, 2);
-                const dataBlob = new Blob([dataStr], { type: 'application/json' });
-                const url = URL.createObjectURL(dataBlob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `assessment_${sessionData?.sessionId}.json`;
-                link.click();
-              }}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition-colors"
-            >
-              下载完整数据
-            </button>
-            <Link
-              to="/"
-              className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-6 rounded-lg transition-colors inline-block"
-            >
-              返回首页
+  // 渲染自评界面
+  if (showSelfAssessment && currentPhase === 'selfAssessment') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-blue-50">
+        <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+          {/* Breadcrumb */}
+          <nav className="flex items-center gap-2 text-sm text-gray-600 mb-6">
+            <Link to="/" className="hover:text-blue-600 flex items-center gap-1">
+              <Home className="w-4 h-4" />
+              首页
             </Link>
+            <ChevronRight className="w-4 h-4" />
+            <span className="text-gray-900">{story.title}</span>
+            <ChevronRight className="w-4 h-4" />
+            <span className="text-purple-600 font-medium">自评环节</span>
+          </nav>
+
+          <AvatarSelfAssessment
+            round={currentRound}
+            onComplete={handleSelfAssessmentComplete}
+            onSkip={handleSkipSelfAssessment}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // 渲染最终整体自评界面
+  if (showFinalAssessment && currentPhase === 'finalAssessment') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-blue-50">
+        <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+          {/* Breadcrumb */}
+          <nav className="flex items-center gap-2 text-sm text-gray-600 mb-6">
+            <Link to="/" className="hover:text-blue-600 flex items-center gap-1">
+              <Home className="w-4 h-4" />
+              首页
+            </Link>
+            <ChevronRight className="w-4 h-4" />
+            <span className="text-gray-900">{story.title}</span>
+            <ChevronRight className="w-4 h-4" />
+            <span className="text-purple-600 font-medium">整体自评</span>
+          </nav>
+
+          {/* 过渡提示 */}
+          <div className="mb-8 text-center">
+            <div className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-100 to-blue-100 rounded-full">
+              <Sparkles className="w-5 h-5 text-purple-600" />
+              <span className="text-purple-800 font-medium">
+                主线问答已完成！接下来请完成整体反思自评
+              </span>
+              <Sparkles className="w-5 h-5 text-purple-600" />
+            </div>
+          </div>
+
+          <AvatarSelfAssessment
+            round={currentRound}
+            isFinal={true}
+            onComplete={handleFinalAssessmentComplete}
+            onSkip={handleSkipFinalAssessment}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // 渲染完成界面
+  if (isCompleted || currentPhase === 'completed') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
+        <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+          <div className="bg-white rounded-xl shadow-lg p-8 text-center">
+            <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
+            <h2 className="text-3xl font-bold text-gray-900 mb-4">评估完成！</h2>
+            <p className="text-gray-600 mb-6">
+              感谢您完成本次审辩性思维评估。您的回答和自评已保存，可用于后续分析。
+            </p>
+
+            {/* 自评完成标记 */}
+            {sessionData?.finalSelfAssessment && (
+              <div className="mb-6 p-4 bg-purple-50 border border-purple-200 rounded-lg">
+                <div className="flex items-center justify-center gap-2 text-purple-700">
+                  <Sparkles className="w-5 h-5" />
+                  <span className="font-medium">已完成整体自评</span>
+                  <Sparkles className="w-5 h-5" />
+                </div>
+              </div>
+            )}
+
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 text-left">
+              <p className="text-sm text-gray-700">
+                <strong>会话ID：</strong>{sessionData?.sessionId}
+              </p>
+              <p className="text-sm text-gray-700 mt-1">
+                <strong>完成时间：</strong>
+                {sessionData?.endTime
+                  ? new Date(sessionData.endTime).toLocaleString('zh-CN')
+                  : ''}
+              </p>
+              <p className="text-sm text-gray-700 mt-1">
+                <strong>总回答数：</strong>{sessionData?.answers.length || 0}
+              </p>
+              <p className="text-sm text-gray-700 mt-1">
+                <strong>包含自评：</strong>
+                {sessionData?.answers.filter(a => a.selfAssessment).length || 0} 轮
+              </p>
+            </div>
+
+            <div className="flex gap-4 justify-center">
+              <button
+                onClick={() => {
+                  const dataStr = JSON.stringify(sessionData, null, 2);
+                  const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                  const url = URL.createObjectURL(dataBlob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `assessment_${sessionData?.sessionId}.json`;
+                  link.click();
+                }}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition-colors"
+              >
+                下载完整数据
+              </button>
+              <Link
+                to="/"
+                className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-6 rounded-lg transition-colors inline-block"
+              >
+                返回首页
+              </Link>
+            </div>
           </div>
         </div>
-      );
-    }
+      </div>
+    );
+  }
 
+  // 渲染主线问答界面
+  const renderMainContent = () => {
     if (currentRound === 0) {
-      // Initial question
       return (
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
@@ -380,7 +544,7 @@ export default function StoryDetailPage() {
                   onChange={handleAnswerChange}
                   onInputEvent={handleVoiceInputEvent}
                   placeholder="请使用语音或文字详细阐述您的观点和理由..."
-                  disabled={isCompleted}
+                  disabled={false}
                 />
                 <p className="text-xs text-gray-500 mt-1">
                   已输入 {currentAnswer.length} 字 | 停顿次数: {pauseCount}
@@ -392,7 +556,7 @@ export default function StoryDetailPage() {
                 disabled={!currentAnswer.trim()}
                 className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
               >
-                提交回答
+                提交并进入自评
                 <ChevronRight className="w-5 h-5" />
               </button>
             </div>
@@ -443,7 +607,7 @@ export default function StoryDetailPage() {
                 onChange={handleAnswerChange}
                 onInputEvent={handleVoiceInputEvent}
                 placeholder="基于新线索，请使用语音或文字重新审视您的判断..."
-                disabled={isCompleted}
+                disabled={false}
               />
               <p className="text-xs text-gray-500 mt-1">
                 已输入 {currentAnswer.length} 字 | 停顿次数: {pauseCount} | 修改次数: {revisions.length}
@@ -455,7 +619,7 @@ export default function StoryDetailPage() {
               disabled={!currentAnswer.trim()}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
             >
-              {currentRound < totalRounds - 1 ? '提交并继续' : '完成评估'}
+              {currentRound < totalRounds - 1 ? '提交并进入自评' : '完成主线问答，进入整体自评'}
               <ChevronRight className="w-5 h-5" />
             </button>
           </div>
@@ -509,12 +673,12 @@ export default function StoryDetailPage() {
         </div>
 
         {/* Main Content */}
-        {renderContent()}
+        {renderMainContent()}
 
         {/* Footer */}
         <div className="mt-8 text-center text-sm text-gray-500">
           <p>您的回答会自动保存在本地，可以随时返回继续</p>
-          <p className="mt-1">如需技术支持，请联系：support@criticalthinking.com</p>
+          <p className="mt-1">每轮回答后将有数字人引导的自评环节</p>
         </div>
       </div>
 
@@ -522,13 +686,6 @@ export default function StoryDetailPage() {
       <UserProfileDialog
         open={showProfileDialog}
         onComplete={handleUserProfileComplete}
-      />
-
-      {/* Metacognitive Assessment Dialog */}
-      <MetacognitiveAssessment
-        open={showMetacognitive}
-        round={currentRound}
-        onComplete={handleMetacognitiveComplete}
       />
     </div>
   );
