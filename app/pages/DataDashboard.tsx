@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { Home, Download, Trash2, Eye } from 'lucide-react';
+import { Home, Download, Trash2, Eye, FileText, BarChart3 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
 
 interface SessionData {
@@ -94,6 +94,25 @@ export default function DataDashboard() {
             <Home className="w-4 h-4" />
             返回首页
           </Link>
+          
+          {/* 导航标签 */}
+          <div className="flex items-center gap-2 mb-6">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium"
+            >
+              <BarChart3 className="w-4 h-4" />
+              会话概览
+            </Link>
+            <Link
+              to="/dashboard/answers"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white text-gray-700 hover:bg-gray-100 border border-gray-200 rounded-lg text-sm font-medium transition-colors"
+            >
+              <FileText className="w-4 h-4" />
+              回答详情
+            </Link>
+          </div>
+          
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold text-gray-900 mb-2">数据仪表板</h1>

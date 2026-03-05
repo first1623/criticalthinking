@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { 
   Home, Search, Download, Filter, Play, Pause, Clock, 
   FileAudio, ChevronDown, ChevronUp, Tag, MessageSquare,
-  CheckCircle2, X, Mic, BarChart3, Users
+  CheckCircle2, X, Mic, BarChart3, Users, FileText
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -521,6 +521,24 @@ export default function AnswerDetailsPage() {
               <Download className="w-4 h-4" />
               导出筛选结果
             </Button>
+          </div>
+          
+          {/* 导航标签 */}
+          <div className="flex items-center gap-2 mt-4">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white text-gray-700 hover:bg-gray-100 border border-gray-200 rounded-lg text-sm font-medium transition-colors"
+            >
+              <BarChart3 className="w-4 h-4" />
+              会话概览
+            </Link>
+            <Link
+              to="/dashboard/answers"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium"
+            >
+              <FileText className="w-4 h-4" />
+              回答详情
+            </Link>
           </div>
         </header>
 
