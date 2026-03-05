@@ -399,6 +399,12 @@ export default function StoryDetailPage() {
 
           <AvatarSelfAssessment
             round={currentRound}
+            storyContext={story.background.slice(0, 300) + '...'}
+            previousAnswer={sessionData?.answers && sessionData.answers.length > 0 ? {
+              text: sessionData.answers[sessionData.answers.length - 1].answer,
+              thinkingTime: sessionData.answers[sessionData.answers.length - 1].thinkingProcess?.responseTime,
+              confidence: sessionData.answers[sessionData.answers.length - 1].thinkingProcess?.confidenceLevel,
+            } : undefined}
             onComplete={handleSelfAssessmentComplete}
             onSkip={handleSkipSelfAssessment}
           />
