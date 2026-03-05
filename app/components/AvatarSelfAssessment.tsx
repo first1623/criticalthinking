@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import DigitalAvatar, { type AvatarState } from './DigitalAvatar';
 import VoiceRecorder, { type VoiceRecording } from './VoiceRecorder';
+import { TechBackground } from './TechBackground';
 import { 
   Volume2, VolumeX, ChevronRight, RotateCcw, CheckCircle2,
   Mic, Play, Clock, FileAudio, Home, Pause, Maximize2,
@@ -95,51 +96,7 @@ const getSelfAssessmentQuestions = (round: number, isFinal: boolean): SelfAssess
   ];
 };
 
-// 背景星空组件
-const StarField = () => {
-  return (
-    <div className="fixed inset-0 overflow-hidden pointer-events-none">
-      {/* 渐变背景 */}
-      <div className="absolute inset-0 bg-gradient-to-br from-[#0B0F1A] via-[#111827] to-[#1A1F2F]" />
-      
-      {/* 科技网格 */}
-      <div 
-        className="absolute inset-0 opacity-10"
-        style={{
-          backgroundImage: `
-            linear-gradient(rgba(59, 130, 246, 0.3) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(59, 130, 246, 0.3) 1px, transparent 1px)
-          `,
-          backgroundSize: '60px 60px',
-          transform: 'perspective(500px) rotateX(60deg)',
-          transformOrigin: 'center top',
-        }}
-      />
-      
-      {/* 星空噪点 */}
-      {[...Array(50)].map((_, i) => (
-        <div
-          key={i}
-          className="absolute w-1 h-1 bg-white rounded-full animate-pulse"
-          style={{
-            left: `${Math.random() * 100}%`,
-            top: `${Math.random() * 100}%`,
-            opacity: Math.random() * 0.5 + 0.2,
-            animationDelay: `${Math.random() * 3}s`,
-            animationDuration: `${2 + Math.random() * 3}s`,
-          }}
-        />
-      ))}
-      
-      {/* 边缘光晕 */}
-      <div className="absolute inset-0 bg-radial-gradient pointer-events-none" 
-        style={{
-          background: 'radial-gradient(ellipse at center, transparent 0%, rgba(11, 15, 26, 0.8) 100%)'
-        }}
-      />
-    </div>
-  );
-};
+// 背景由全局 TechBackground 组件提供
 
 // 音频波形组件
 const AudioWaveform = ({ isRecording, isPlaying }: { isRecording?: boolean; isPlaying?: boolean }) => {
@@ -345,10 +302,9 @@ export default function AvatarSelfAssessment({
   // 渲染完成摘要
   if (showSummary) {
     return (
-      <div className="relative min-h-screen flex items-center justify-center p-4">
-        <StarField />
-        
-        <div className="relative z-10 w-full max-w-2xl">
+      <TechBackground>
+        <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="w-full max-w-2xl">
           <div 
             className="rounded-3xl p-8 backdrop-blur-xl border border-white/10"
             style={{
@@ -455,13 +411,12 @@ export default function AvatarSelfAssessment({
           </div>
         </div>
       </div>
+    </TechBackground>
     );
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
-      {/* 背景层 */}
-      <StarField />
+    <TechBackground>
 
       {/* 悬浮稿件卡片（中层） */}
       {showStoryContext && (
@@ -987,6 +942,6 @@ export default function AvatarSelfAssessment({
           to { transform: rotate(360deg); }
         }
       `}</style>
-    </div>
+    </TechBackground>
   );
 }
