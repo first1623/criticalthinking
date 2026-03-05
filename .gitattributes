@@ -1,0 +1,7 @@
+# 排除不需要备份的文件和目录
+node_modules export-ignore
+dist export-ignore
+.git export-ignore
+package-lock.json export-ignore
+*.log export-ignore
+.DS_Store export-ignore
