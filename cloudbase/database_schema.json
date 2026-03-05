@@ -1,0 +1,161 @@
+{
+  "project": "critical_thinking_assessment",
+  "description": "审辨思维评估系统数据库设计",
+  "version": "1.0.0",
+  "collections": [
+    {
+      "name": "critical_sessions",
+      "description": "评估会话主表",
+      "fields": {
+        "_id": { "type": "string", "description": "会话ID，自动生成" },
+        "_openid": { "type": "string", "description": "用户OpenID，用于权限控制" },
+        "sessionId": { "type": "string", "description": "业务会话ID，唯一", "index": true },
+        "userId": { "type": "string", "description": "用户ID", "index": true },
+        "storyId": { "type": "string", "description": "故事ID", "index": true },
+        "storyTitle": { "type": "string", "description": "故事标题" },
+        "startTime": { "type": "date", "description": "开始时间", "index": true },
+        "endTime": { "type": "date", "description": "结束时间" },
+        "status": { "type": "string", "enum": ["in_progress", "completed", "abandoned"], "description": "会话状态", "index": true },
+        "currentRound": { "type": "number", "description": "当前轮次" },
+        "totalRounds": { "type": "number", "description": "总轮次" },
+        "userProfile": {
+          "type": "object",
+          "fields": {
+            "age": "number",
+            "gender": "string",
+            "education": "string",
+            "occupation": "string",
+            "criticalThinkingExperience": "string"
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "fields": {
+            "userAgent": "string",
+            "ip": "string",
+            "source": "string"
+          }
+        },
+        "createdAt": { "type": "date", "description": "创建时间" },
+        "updatedAt": { "type": "date", "description": "更新时间" }
+      }
+    },
+    {
+      "name": "critical_answers",
+      "description": "回答详情表（主线回答）",
+      "fields": {
+        "_id": { "type": "string" },
+        "_openid": { "type": "string" },
+        "answerId": { "type": "string", "description": "回答唯一ID", "index": true },
+        "sessionId": { "type": "string", "description": "所属会话ID", "index": true },
+        "storyId": { "type": "string", "description": "故事ID", "index": true },
+        "round": { "type": "number", "description": "轮次", "index": true },
+        "question": { "type": "string", "description": "问题文本" },
+        "clue": { "type": "string", "description": "线索文本" },
+        "answer": { "type": "string", "description": "回答文本" },
+        "answerType": { "type": "string", "enum": ["text", "voice"], "default": "text" },
+        "audioUrl": { "type": "string", "description": "音频文件URL" },
+        "audioDuration": { "type": "number", "description": "音频时长(秒)" },
+        "audioSize": { "type": "number", "description": "音频大小(字节)" },
+        "thinkingProcess": {
+          "type": "object",
+          "fields": {
+            "startTime": "date",
+            "responseTime": "number",
+            "revisions": "array",
+            "confidenceLevel": "number",
+            "guidanceChecked": "array",
+            "pauseCount": "number",
+            "inputEventsCount": "number"
+          }
+        },
+        "timestamp": { "type": "date", "description": "提交时间", "index": true },
+        "createdAt": { "type": "date" },
+        "updatedAt": { "type": "date" }
+      }
+    },
+    {
+      "name": "critical_self_assessments",
+      "description": "自评回答表",
+      "fields": {
+        "_id": { "type": "string" },
+        "_openid": { "type": "string" },
+        "assessmentId": { "type": "string", "description": "自评ID", "index": true },
+        "sessionId": { "type": "string", "description": "所属会话ID", "index": true },
+        "storyId": { "type": "string", "description": "故事ID", "index": true },
+        "round": { "type": "number", "description": "轮次", "index": true },
+        "isFinal": { "type": "boolean", "description": "是否为最终整体自评", "default": false },
+        "questionId": { "type": "string", "description": "问题ID" },
+        "questionText": { "type": "string", "description": "问题文本" },
+        "dimension": { "type": "string", "description": "思维维度", "index": true },
+        "questionType": { "type": "string" },
+        "questionIndex": { "type": "number", "description": "问题序号" },
+        "answerText": { "type": "string", "description": "转录文本" },
+        "audioUrl": { "type": "string", "description": "音频URL" },
+        "audioDuration": { "type": "number" },
+        "audioSize": { "type": "number" },
+        "extractedValue": { "type": "number", "description": "提取的数值（如信心度）" },
+        "timestamp": { "type": "date", "index": true },
+        "createdAt": { "type": "date" },
+        "updatedAt": { "type": "date" }
+      }
+    },
+    {
+      "name": "critical_stories",
+      "description": "故事配置表",
+      "fields": {
+        "_id": { "type": "string" },
+        "storyId": { "type": "string", "description": "故事唯一ID", "index": true },
+        "title": { "type": "string", "description": "故事标题" },
+        "description": { "type": "string", "description": "故事简介" },
+        "difficulty": { "type": "string", "enum": ["简单", "中等", "困难"], "index": true },
+        "estimatedTime": { "type": "string", "description": "预估时间" },
+        "background": { "type": "string", "description": "故事背景" },
+        "initialQuestion": { "type": "string", "description": "初始问题" },
+        "rounds": { "type": "array" },
+        "selfAssessmentQuestions": { "type": "array", "description": "每轮自评问题模板" },
+        "finalAssessmentQuestions": { "type": "array", "description": "最终整体自评问题" },
+        "isActive": { "type": "boolean", "default": true, "index": true },
+        "sortOrder": { "type": "number", "description": "排序序号" },
+        "createdAt": { "type": "date" },
+        "updatedAt": { "type": "date" }
+      }
+    },
+    {
+      "name": "critical_annotations",
+      "description": "研究者评注表",
+      "fields": {
+        "_id": { "type": "string" },
+        "_openid": { "type": "string", "description": "研究者OpenID" },
+        "annotationId": { "type": "string", "description": "评注ID", "index": true },
+        "targetType": { "type": "string", "enum": ["answer", "selfAssessment", "session"], "index": true },
+        "targetId": { "type": "string", "description": "目标ID", "index": true },
+        "sessionId": { "type": "string", "description": "所属会话", "index": true },
+        "content": { "type": "string", "description": "评注内容" },
+        "tags": { "type": "array", "description": "标签列表" },
+        "mentions": { "type": "array", "description": "@其他研究者" },
+        "isFlagged": { "type": "boolean", "default": false },
+        "timestamp": { "type": "date", "index": true },
+        "createdAt": { "type": "date" },
+        "updatedAt": { "type": "date" }
+      }
+    },
+    {
+      "name": "critical_analytics",
+      "description": "统计数据表",
+      "fields": {
+        "_id": { "type": "string" },
+        "date": { "type": "date", "description": "统计日期", "index": true },
+        "storyId": { "type": "string", "description": "故事ID", "index": true },
+        "totalSessions": { "type": "number", "default": 0 },
+        "completedSessions": { "type": "number", "default": 0 },
+        "totalAnswers": { "type": "number", "default": 0 },
+        "avgResponseTime": { "type": "number" },
+        "avgConfidence": { "type": "number" },
+        "dimensionStats": { "type": "object" },
+        "createdAt": { "type": "date" },
+        "updatedAt": { "type": "date" }
+      }
+    }
+  ]
+}
