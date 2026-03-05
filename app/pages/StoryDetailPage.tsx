@@ -5,6 +5,7 @@ import { ChevronRight, Home, CheckCircle2 } from 'lucide-react';
 import UserProfileDialog, { UserProfile } from '../components/UserProfileDialog';
 import ThinkingGuidance from '../components/ThinkingGuidance';
 import MetacognitiveAssessment, { MetacognitiveData } from '../components/MetacognitiveAssessment';
+import VoiceInput from '../components/VoiceInput';
 
 interface ThinkingProcess {
   startTime: string;
@@ -140,7 +141,7 @@ export default function StoryDetailPage() {
         clearTimeout(idleTimerRef.current);
       }
     };
-  }, [currentAnswer, isCompleted]);
+  }, [currentAnswer.length, isCompleted]);
 
   const handleUserProfileComplete = (profile: UserProfile) => {
     if (!sessionData) return;
@@ -154,8 +155,7 @@ export default function StoryDetailPage() {
     setShowProfileDialog(false);
   };
 
-  const handleAnswerChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newValue = e.target.value;
+  const handleAnswerChange = (newValue: string) => {
     const newLength = newValue.length;
     const now = new Date();
 
@@ -181,6 +181,22 @@ export default function StoryDetailPage() {
     }
 
     setPreviousAnswerLength(newLength);
+    setLastInputTime(now);
+    setShowIdlePrompt(false);
+  };
+
+  const handleVoiceInputEvent = () => {
+    const now = new Date();
+    setInputEventsCount((prev) => prev + 1);
+    
+    // Voice input counts as activity, reset idle timer
+    if (lastInputTime) {
+      const timeSinceLastInput = now.getTime() - lastInputTime.getTime();
+      if (timeSinceLastInput > 2000) {
+        setPauseCount((prev) => prev + 1);
+      }
+    }
+    
     setLastInputTime(now);
     setShowIdlePrompt(false);
   };
@@ -359,11 +375,12 @@ export default function StoryDetailPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   您的回答 *
                 </label>
-                <textarea
+                <VoiceInput
                   value={currentAnswer}
                   onChange={handleAnswerChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent min-h-[200px] resize-y"
-                  placeholder="请详细阐述您的观点和理由..."
+                  onInputEvent={handleVoiceInputEvent}
+                  placeholder="请使用语音或文字详细阐述您的观点和理由..."
+                  disabled={isCompleted}
                 />
                 <p className="text-xs text-gray-500 mt-1">
                   已输入 {currentAnswer.length} 字 | 停顿次数: {pauseCount}
@@ -421,11 +438,12 @@ export default function StoryDetailPage() {
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 您的回答 *
               </label>
-              <textarea
+              <VoiceInput
                 value={currentAnswer}
                 onChange={handleAnswerChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent min-h-[200px] resize-y"
-                placeholder="基于新线索，请重新审视您的判断..."
+                onInputEvent={handleVoiceInputEvent}
+                placeholder="基于新线索，请使用语音或文字重新审视您的判断..."
+                disabled={isCompleted}
               />
               <p className="text-xs text-gray-500 mt-1">
                 已输入 {currentAnswer.length} 字 | 停顿次数: {pauseCount} | 修改次数: {revisions.length}
