@@ -1,0 +1,14 @@
+{
+  "name": "critical_saveSelfAssessment",
+  "version": "1.0.0",
+  "description": "保存自评",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.16.0"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "",
+  "license": "ISC"
+}

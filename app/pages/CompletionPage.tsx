@@ -1,6 +1,6 @@
-import { useParams, Link } from 'react-router';
+import { useParams, Link, useNavigate } from 'react-router';
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Download, Home } from 'lucide-react';
+import { CheckCircle2, Download, Home, RotateCcw } from 'lucide-react';
 
 interface Answer {
   round: number;
@@ -22,6 +22,7 @@ interface SessionData {
 
 export default function CompletionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const navigate = useNavigate();
   const [sessionData, setSessionData] = useState<SessionData | null>(null);
 
   useEffect(() => {
@@ -34,6 +35,19 @@ export default function CompletionPage() {
     );
     setSessionData(session || null);
   }, [sessionId]);
+
+  // 处理重新答题
+  const handleRestart = () => {
+    // 清除当前会话数据，保留在已完成列表中
+    localStorage.removeItem('critical_thinking_session');
+    // 如果有故事ID，直接跳转到该故事的评估页面
+    if (sessionData?.storyId) {
+      navigate(`/story/${sessionData.storyId}`);
+    } else {
+      // 否则返回首页
+      navigate('/');
+    }
+  };
 
   if (!sessionData) {
     return (
@@ -142,6 +156,13 @@ export default function CompletionPage() {
             >
               <Download className="w-5 h-5" />
               下载评估数据
+            </button>
+            <button
+              onClick={handleRestart}
+              className="bg-green-600 hover:bg-green-700 text-white font-medium py-3 px-8 rounded-lg transition-colors flex items-center justify-center gap-2"
+            >
+              <RotateCcw className="w-5 h-5" />
+              重新答题
             </button>
             <Link
               to="/"

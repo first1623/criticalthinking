@@ -1,8 +1,42 @@
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { stories } from '../data/stories';
-import { Clock, TrendingUp, BookOpen, BarChart3 } from 'lucide-react';
+import { Clock, TrendingUp, BookOpen, BarChart3, AlertCircle, Play, RotateCcw } from 'lucide-react';
+import { useState, useEffect } from 'react';
+
+interface SessionData {
+  sessionId: string;
+  storyId: string;
+  storyTitle: string;
+  currentRound: number;
+  totalRounds: number;
+  status: 'in_progress' | 'completed' | 'abandoned';
+  startTime: string;
+}
 
 export default function HomePage() {
+  const navigate = useNavigate();
+  const [showContinueDialog, setShowContinueDialog] = useState(false);
+  const [unfinishedSession, setUnfinishedSession] = useState<SessionData | null>(null);
+  const [selectedStoryId, setSelectedStoryId] = useState<string | null>(null);
+
+  // 检查是否有未完成的会话
+  useEffect(() => {
+    const checkUnfinishedSession = () => {
+      try {
+        const sessionData = localStorage.getItem('critical_thinking_session');
+        if (sessionData) {
+          const session: SessionData = JSON.parse(sessionData);
+          if (session.status === 'in_progress' && session.currentRound < session.totalRounds) {
+            setUnfinishedSession(session);
+          }
+        }
+      } catch (error) {
+        console.error('检查会话状态失败:', error);
+      }
+    };
+    checkUnfinishedSession();
+  }, []);
+
   const getDifficultyColor = (difficulty: string) => {
     switch (difficulty) {
       case '简单':
@@ -14,6 +48,36 @@ export default function HomePage() {
       default:
         return 'bg-gray-100 text-gray-700 border-gray-300';
     }
+  };
+
+  // 处理开始评估按钮点击
+  const handleStartAssessment = (storyId: string) => {
+    // 检查是否有未完成的会话
+    if (unfinishedSession && unfinishedSession.storyId === storyId) {
+      setSelectedStoryId(storyId);
+      setShowContinueDialog(true);
+    } else {
+      // 清除之前的会话，开始新的
+      localStorage.removeItem('critical_thinking_session');
+      navigate(`/story/${storyId}`);
+    }
+  };
+
+  // 继续未完成的会话
+  const handleContinue = () => {
+    if (unfinishedSession) {
+      navigate(`/story/${unfinishedSession.storyId}`);
+    }
+    setShowContinueDialog(false);
+  };
+
+  // 开始新的评估
+  const handleStartNew = () => {
+    localStorage.removeItem('critical_thinking_session');
+    if (selectedStoryId) {
+      navigate(`/story/${selectedStoryId}`);
+    }
+    setShowContinueDialog(false);
   };
 
   return (
@@ -81,12 +145,12 @@ export default function HomePage() {
                 </div>
 
                 {/* CTA Button */}
-                <Link
-                  to={`/story/${story.id}`}
+                <button
+                  onClick={() => handleStartAssessment(story.id)}
                   className="block w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors duration-200 text-center"
                 >
                   开始评估
-                </Link>
+                </button>
               </div>
             </div>
           ))}
@@ -121,6 +185,54 @@ export default function HomePage() {
           <p className="mt-1">如需技术支持，请联系：support@criticalthinking.com</p>
         </div>
       </div>
+
+      {/* 继续答题确认对话框 */}
+      {showContinueDialog && unfinishedSession && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-in fade-in zoom-in duration-200">
+            {/* 对话框头部 */}
+            <div className="flex items-start gap-4 mb-6">
+              <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0">
+                <AlertCircle className="w-6 h-6 text-amber-600" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-bold text-gray-900 mb-2">
+                  当前正在答题
+                </h3>
+                <p className="text-gray-600 leading-relaxed">
+                  您有未完成的评估：「{unfinishedSession.storyTitle}」
+                  <br />
+                  <span className="text-sm text-gray-500">
+                    当前进度：第 {unfinishedSession.currentRound + 1} / {unfinishedSession.totalRounds + 1} 轮
+                  </span>
+                </p>
+                <p className="text-gray-700 mt-3 font-medium">
+                  是否继续答题？
+                </p>
+              </div>
+            </div>
+
+            {/* 按钮组 */}
+            <div className="flex gap-3">
+              <button
+                onClick={handleStartNew}
+                className="flex-1 flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-xl transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" />
+                重新开始
+              </button>
+              <button
+                onClick={handleContinue}
+                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-xl transition-colors"
+              >
+                <Play className="w-4 h-4" />
+                继续答题
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
     </div>
   );
 }

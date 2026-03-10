@@ -1,0 +1,14 @@
+{
+  "name": "critical_createSession",
+  "version": "1.0.0",
+  "description": "创建审辩思维评估会话",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.16.0"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "",
+  "license": "ISC"
+}
